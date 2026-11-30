@@ -329,6 +329,25 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060e18;font-family:
 </div>
 </div>
 <script>
+// Safari kann localStorage in privaten Fenstern, lokalen Dateien oder iframes blockieren.
+// Der Speicher darf dann niemals den kompletten Spielstart abbrechen.
+const storage=(()=>{
+  try{
+    const s=window.localStorage;
+    const testKey="__td_storage_test";
+    s.setItem(testKey,"1");
+    s.removeItem(testKey);
+    return s;
+  }catch(e){
+    return {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  }
+})();
+function readStoredJson(key,fallback){
+  try{
+    const raw=storage.getItem(key);
+    return raw===null||raw===""?fallback:JSON.parse(raw);
+  }catch(e){return fallback;}
+}
 // ── SCALING ──
 function scaleGame(){
   const root=document.getElementById('scaleRoot');
@@ -340,19 +359,25 @@ window.addEventListener('resize',scaleGame);scaleGame();
 
 // ── GLOBALS ──
 const GS=40,COLS=15,ROWS=15,CX=7,CY=7;
-let highscore=parseInt(localStorage.getItem('td_highscore')||'0');
-let playerXP=parseInt(localStorage.getItem('td_xp')||'0');
-let playerLevel=parseInt(localStorage.getItem('td_level')||'1');
-let unlockedTowers=JSON.parse(localStorage.getItem('td_unlocked')||'["archer"]');
-let unlockedSlots=parseInt(localStorage.getItem('td_slots')||'1');
+let highscore=parseInt(storage.getItem('td_highscore')||'0');
+let playerXP=parseInt(storage.getItem('td_xp')||'0');
+let playerLevel=parseInt(storage.getItem('td_level')||'1');
+let unlockedTowers=readStoredJson('td_unlocked',['archer']);
+let unlockedSlots=parseInt(storage.getItem('td_slots')||'1');
 // Pending choice not yet resolved, e.g. {options:['cannon','mage']}
-let pendingChoice=JSON.parse(localStorage.getItem('td_pendingChoice')||'null');
+let pendingChoice=readStoredJson('td_pendingChoice',null);
 // Queue of level-up rewards not yet collected by the player (must click the XP bar to claim them)
-let pendingRewards=JSON.parse(localStorage.getItem('td_pendingRewards')||'[]');
+let pendingRewards=readStoredJson('td_pendingRewards',[]);
 
 // XP required to go from level N to level N+1 (resets to 0 each level-up, target keeps growing)
-const XP_LEVEL_REQ=[100,1000,2000,4000,6000,9000,13000];
-function xpRequiredForLevel(lvl){return XP_LEVEL_REQ[lvl-1]||(XP_LEVEL_REQ[XP_LEVEL_REQ.length-1]+(lvl-XP_LEVEL_REQ.length)*4000);}
+// Benötigte XP für den nächsten Level. Die Abstände steigen weiterhin,
+// aber deutlich sanfter, damit spätere Freischaltungen nicht zu weit entfernt sind.
+const XP_LEVEL_REQ=[100,300,600,1000,1500,2100,2800];
+function xpRequiredForLevel(lvl){
+  return XP_LEVEL_REQ[lvl-1]||(
+    XP_LEVEL_REQ[XP_LEVEL_REQ.length-1]+(lvl-XP_LEVEL_REQ.length)*500
+  );
+}
 
 // Unlock stages in order. 'choice' = pick one of two towers. 'slot' = +1 deck slot. 'free' = automatic unlock.
 // All tower types in order of potential unlock (excluding archer which is always free)
@@ -364,8 +389,8 @@ const ALL_UNLOCKABLE=['cannon','mage','poison','tesla','inferno','wall','bomb'];
 // 'free' stages grant a tower automatically (last remaining).
 const UNLOCK_STAGES=[
   {level:1,type:'choice',anchor:'cannon'},            // B1: Kanone oder Magier
-  {level:2,type:'choice',anchor:'poison'},             // B2: Gift oder was übrig ist
-  {level:3,type:'slot'},                               // B3: 2. Slot
+  {level:2,type:'slot'},                               // B2: 2. Slot bereits bei Spielerlevel 3
+  {level:3,type:'choice',anchor:'poison'},             // B3: Gift oder was übrig ist, bei Level 4
   {level:4,type:'choice',anchor:'tesla'},              // B4: Tesla oder was übrig ist
   {level:5,type:'slot'},                               // B5: 3. Slot
   {level:6,type:'choice',anchor:'wall'},               // B6: Mauer oder was übrig ist
@@ -394,26 +419,34 @@ function getChoiceOptions(stage){
 // playerLevel, so a stale/corrupted save can never grant more slots than actually earned.
 (function enforceUnlockConsistency(){
   let maxSlots=1;
-  const allowedTowers=["archer"];
   for(let i=0;i<playerLevel-1 && i<UNLOCK_STAGES.length;i++){
     const st=UNLOCK_STAGES[i];
     if(st.type==="slot")maxSlots++;
-    else if(st.type==="free")allowedTowers.push(st.tower);
-    else if(st.type==="choice"){st.options.forEach(o=>{if(unlockedTowers.includes(o))allowedTowers.push(o);});}
   }
   if(unlockedSlots>maxSlots)unlockedSlots=maxSlots;
   if(unlockedSlots<1)unlockedSlots=1;
-  unlockedTowers=unlockedTowers.filter(t=>allowedTowers.includes(t));
+
+  // Bereits freigeschaltete Türme niemals anhand der aktuellen Choice-Optionen
+  // entfernen. Die Choice-Auswahl ist dynamisch und kann sonst alte, gültige
+  // Türme fälschlicherweise wieder sperren.
+  unlockedTowers=unlockedTowers.filter(t=>
+    t==="archer"||ALL_UNLOCKABLE.includes(t)
+  );
   if(!unlockedTowers.includes("archer"))unlockedTowers.push("archer");
+  // Bereinigten Zustand speichern, damit ein alter Spielstand den Fehler
+  // beim nächsten Safari-Neuladen nicht erneut auslöst.
+  storage.setItem('td_level',String(playerLevel));
+  storage.setItem('td_unlocked',JSON.stringify(unlockedTowers));
+  storage.setItem('td_slots',String(unlockedSlots));
 })();
 
 function saveProgress(){
-  localStorage.setItem('td_xp',playerXP);
-  localStorage.setItem('td_level',playerLevel);
-  localStorage.setItem('td_unlocked',JSON.stringify(unlockedTowers));
-  localStorage.setItem('td_slots',unlockedSlots);
-  localStorage.setItem('td_pendingChoice',JSON.stringify(pendingChoice));
-  localStorage.setItem('td_pendingRewards',JSON.stringify(pendingRewards));
+  storage.setItem('td_xp',playerXP);
+  storage.setItem('td_level',playerLevel);
+  storage.setItem('td_unlocked',JSON.stringify(unlockedTowers));
+  storage.setItem('td_slots',unlockedSlots);
+  storage.setItem('td_pendingChoice',JSON.stringify(pendingChoice));
+  storage.setItem('td_pendingRewards',JSON.stringify(pendingRewards));
 }
 
 function awardXP(amount){
@@ -599,24 +632,49 @@ function renderRewardTrack(){
     if(currentNode)currentNode.classList.add('current');
   }
 
-  // Progress fill: portion of the line considered "done" (collected real stages)
-  const totalStages=UNLOCK_STAGES.length;
-  const collectedCount=Math.max(0,Math.min(totalStages,firstPendingIdx));
-  const fillRatio=totalStages>0?collectedCount/totalStages:0;
-  const fill=document.getElementById('rtLineFill');
-  if(fill)fill.style.width=(fillRatio*100)+'%';
+  updateRewardTrackFill();
 
   return currentNode;
+}
+
+function updateRewardTrackFill(){
+  const fill=document.getElementById('rtLineFill');
+  const inner=document.getElementById('rtTrackInner');
+  const nodes=document.getElementById('rtNodes');
+  if(!fill||!inner||!nodes||!nodes.children.length)return;
+
+  // Die Belohnungen liegen bei Level 2, 3, 4 ... . Der Fortschritt wird
+  // deshalb zwischen den tatsächlichen Kreis-Mittelpunkten interpoliert,
+  // statt als ungenauer Prozentsatz der gesamten Track-Breite berechnet.
+  const maxIndex=nodes.children.length-1;
+  const levelProgress=playerXP/xpRequiredForLevel(playerLevel);
+  const position=Math.max(0,Math.min(maxIndex,
+    (playerLevel-2)+levelProgress
+  ));
+  const leftIndex=Math.floor(position);
+  const rightIndex=Math.min(maxIndex,leftIndex+1);
+  const fraction=position-leftIndex;
+  const leftNode=nodes.children[leftIndex];
+  const rightNode=nodes.children[rightIndex];
+  if(!leftNode||!rightNode)return;
+
+  const leftCenter=leftNode.offsetLeft+leftNode.offsetWidth/2;
+  const rightCenter=rightNode.offsetLeft+rightNode.offsetWidth/2;
+  const target=leftCenter+(rightCenter-leftCenter)*fraction;
+  const width=inner.clientWidth||inner.getBoundingClientRect().width;
+  if(width>0)fill.style.width=Math.max(0,Math.min(100,target/width*100))+'%';
 }
 function showRewardTrack(){
   const currentNode=renderRewardTrack();
   document.getElementById('rewardTrackDialog').style.display='flex';
+  updateRewardTrackFill();
   // Scroll so the current position is centered in the middle of the visible track.
   // Use double rAF to guarantee the browser has computed layout (offsetLeft) before measuring.
   requestAnimationFrame(()=>{
     requestAnimationFrame(()=>{
       const scrollArea=document.getElementById('rtScrollArea');
       if(!scrollArea)return;
+      updateRewardTrackFill();
       const target=currentNode||document.getElementById('rtNodes').lastElementChild;
       if(target){
         const targetCenter=target.offsetLeft+(target.offsetWidth||90)/2;
@@ -652,14 +710,14 @@ function showHsNotification(text){
   if(_hsNoteTimeout)clearTimeout(_hsNoteTimeout);
   _hsNoteTimeout=setTimeout(()=>{el.style.display='none';},3000);
 }
-let discovered=JSON.parse(localStorage.getItem('td_discovered')||'["light"]');
+let discovered=readStoredJson('td_discovered',['light']);
 document.getElementById('hsWave').textContent=highscore||'—';
 renderHsXpBar();
 
 // ── ALL 6 TOWER TYPES ──
 const ALL_TOWER_TYPES=['archer','cannon','mage','poison','tesla','inferno','wall','bomb'];
 
-let activeDeck=JSON.parse(localStorage.getItem('td_deck')||'[null,null,null,null]');
+let activeDeck=readStoredJson('td_deck',[null,null,null,null]);
 // Reset old saved decks that had towers pre-filled
 if(activeDeck.every(t=>t!==null))activeDeck=[null,null,null,null];
 if(activeDeck.length<4)while(activeDeck.length<4)activeDeck.push(null);
@@ -669,7 +727,7 @@ activeDeck=activeDeck.map(t=>(t&&unlockedTowers.includes(t))?t:null);
 // Remove towers placed beyond the currently unlocked slot count
 for(let i=unlockedSlots;i<4;i++)activeDeck[i]=null;
 
-function saveDeck(){localStorage.setItem('td_deck',JSON.stringify(activeDeck));renderHsDeck();renderDeckPage();}
+function saveDeck(){storage.setItem('td_deck',JSON.stringify(activeDeck));renderHsDeck();renderDeckPage();}
 let deckPageSelectedSlot=null;
 
 // ── TOWER DEFS (game logic) ──
@@ -943,11 +1001,13 @@ function renderEnemyCards(){
 
 function startGame(){
   const filledCount=activeDeck.slice(0,unlockedSlots).filter(t=>t!==null).length;
-  if(filledCount===0){
-    showDeckWarn('⚠️ Dein Deck ist leer!<br>Wähle zuerst Türme aus, bevor du spielen kannst.',false);
-    return;
-  } else if(filledCount<unlockedSlots){
-    showDeckWarn('Du hast noch freie Slots im Deck.<br>Möchtest du trotzdem spielen?',true);
+  if(filledCount<unlockedSlots){
+    const text=filledCount===0
+      ? '⚠️ Dein Deck ist noch leer.<br>Rüste mindestens einen Turm aus, bevor du spielst.'
+      : '⚠️ Dein Deck ist noch nicht vollständig.<br>Rüste noch einen Turm aus oder starte trotzdem.';
+    // Bei leerem Deck gibt es nur den Weg zur Auswahl. Bei einem teilweise
+    // gefüllten Deck darf der Spieler zusätzlich trotzdem starten.
+    showDeckWarn(text,filledCount>0);
     return;
   }
   document.getElementById('homescreen').style.display='none';document.getElementById('wrapper').style.display='flex';initGame();
@@ -955,7 +1015,7 @@ function startGame(){
 function showDeckWarn(text,allowOk){
   document.getElementById('deckWarnText').innerHTML=text;
   const btns=document.getElementById('deckWarnBtns');btns.innerHTML='';
-  const deckBtn=document.createElement('button');deckBtn.className='dw-btn deck';deckBtn.textContent='🗂️ Deck';
+  const deckBtn=document.createElement('button');deckBtn.className='dw-btn deck';deckBtn.textContent='🗂️ Türme auswählen';
   deckBtn.onclick=()=>{hideDeckWarn();goToDeckTab();};
   btns.appendChild(deckBtn);
   if(allowOk){
@@ -968,7 +1028,7 @@ function showDeckWarn(text,allowOk){
 function hideDeckWarn(){document.getElementById('deckWarnDialog').style.display='none';}
 function askHome(){document.getElementById('confirmDialog').style.display='flex';}
 function cancelHome(){document.getElementById('confirmDialog').style.display='none';}
-function confirmHome(){document.getElementById('confirmDialog').style.display='none';if(wave>highscore){highscore=wave;localStorage.setItem('td_highscore',wave);}document.getElementById('hsWave').textContent=highscore||'—';document.getElementById('wrapper').style.display='none';document.getElementById('homescreen').style.display='flex';renderHsDeck();renderHsXpBar();}
+function confirmHome(){document.getElementById('confirmDialog').style.display='none';if(wave>highscore){highscore=wave;storage.setItem('td_highscore',wave);}document.getElementById('hsWave').textContent=highscore||'—';document.getElementById('wrapper').style.display='none';document.getElementById('homescreen').style.display='flex';renderHsDeck();renderHsXpBar();}
 
 function drawSpeedCanvas(id,n,active){const c=document.getElementById(id);if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,44,32);const col=active?'#ffaaaa':'#555';const tw=9,th=12,overlap=4,step=tw-overlap;const totalW=tw+(n-1)*step;let ox=(44-totalW)/2;const oy=10;x.fillStyle=col;for(let i=0;i<n;i++){x.beginPath();x.moveTo(ox,oy);x.lineTo(ox,oy+th);x.lineTo(ox+tw,oy+th/2);x.closePath();x.fill();ox+=step;}}
 function renderSpeedCanvases(){drawSpeedCanvas('sc1',1,true);drawSpeedCanvas('sc2',2,false);drawSpeedCanvas('sc4',4,false);}
@@ -981,7 +1041,7 @@ let enemies=[],towers=[],arrows=[],particles=[],explosions=[],poisonPools=[],inf
 let buildMode=null,popup=null,selectedTower=null;
 let wave=0,enemiesToSpawn=0,spawnTimer=0,phase='prep',terrain=[],grid=[];
 
-function discoverEnemy(type){if(!discovered.includes(type)){discovered.push(type);localStorage.setItem('td_discovered',JSON.stringify(discovered));}}
+function discoverEnemy(type){if(!discovered.includes(type)){discovered.push(type);storage.setItem('td_discovered',JSON.stringify(discovered));}}
 function cdToRate(cd){return cd<=1?'Strahl':Math.round((60/cd)*100)/100+'/s';}
 
 function renderTowerButtons(){
@@ -996,21 +1056,26 @@ function renderTowerButtons(){
     wall:{name:'Mauer',cost:100,dmg:'—',range:'50 HP',tempo:'Blockiert'},
     bomb:{name:'Bombe',cost:20, dmg:20,range:'—',tempo:'Einmalig'}
   };
-  for(let i=0;i<4;i++){
-    const type=activeDeck[i];if(!type)continue;
-    const def=INFO[type];const btn=document.createElement('button');
+  // Im Spielfeld werden nur die Türme aus dem ausgewählten Deck angezeigt.
+  // Die vollständige Übersicht bleibt im Deck- und Info-Bereich verfügbar.
+  activeDeck.slice(0,unlockedSlots).forEach(type=>{
+    if(!type)return;
+    const def=INFO[type];
+    if(!def)return;
+    const isUnlocked=unlockedTowers.includes(type);
+    const btn=document.createElement('button');
     btn.className='tbtn';btn.id='btn_'+type;
     const canAfford=money>=def.cost&&phase!=='wave';
     if(canAfford)btn.classList.add('can-afford');
     if(buildMode===type)btn.classList.add('active');
-    btn.disabled=money<def.cost||phase==='wave';
-    btn.innerHTML=`<div class="tbtn-text"><span class="btn-name">${def.name}</span><span class="btn-cost">${def.cost} 💰</span><span class="btn-desc">Schaden: ${def.dmg}</span><span class="btn-desc">Reichweite: ${def.range}</span><span class="btn-desc">Tempo: ${def.tempo}</span>${def.hp!==undefined?`<span class="btn-desc">HP: ${def.hp}</span>`:''}</div>`;
+    btn.disabled=!isUnlocked||money<def.cost||phase==='wave';
+    btn.innerHTML=`<div class="tbtn-text"><span class="btn-name">${isUnlocked?'':'🔒 '}${def.name}</span><span class="btn-cost">${def.cost} 💰</span><span class="btn-desc">Schaden: ${def.dmg}</span><span class="btn-desc">Reichweite: ${def.range}</span><span class="btn-desc">Tempo: ${def.tempo}</span>${def.hp!==undefined?`<span class="btn-desc">HP: ${def.hp}</span>`:''}</div>`;
     const c=document.createElement('canvas');c.width=44;c.height=44;
     setTimeout(()=>{drawTowerOnCanvas(c,type,1);},0);
     btn.appendChild(c);
     btn.onclick=()=>{if(!btn.disabled){buildMode=buildMode===type?null:type;hideUpgPanel();updateUI();}};
     container.appendChild(btn);
-  }
+  });
   if(container.children.length===0)container.innerHTML='<div style="color:#555;font-size:11px;padding:8px;text-align:center;">Keine Türme im Deck.<br>Öffne das Deck im Hauptmenü.</div>';
 }
 
@@ -1290,8 +1355,9 @@ function updateUI(){
     const costs={archer:60,cannon:100,mage:120,poison:140,tesla:160,inferno:160,wall:100,bomb:20};
     document.querySelectorAll('.tbtn').forEach(b=>{
       const type=b.id.replace('btn_','');const cost=costs[type]||999;
-      const canAfford=money>=cost&&phase!=='wave';
-      b.disabled=money<cost||phase==='wave';
+      const isUnlocked=unlockedTowers.includes(type);
+      const canAfford=isUnlocked&&money>=cost&&phase!=='wave';
+      b.disabled=!isUnlocked||money<cost||phase==='wave';
       b.classList.toggle('can-afford',canAfford);
       b.classList.toggle('active',buildMode===type);
     });
@@ -1333,7 +1399,7 @@ function handleClick(e){
 
 function update(){
   if(gameOver)return;
-  if(baseHP<=0){gameOver=true;if(wave>highscore){highscore=wave;localStorage.setItem('td_highscore',wave);document.getElementById('hsWave').textContent=highscore;}showGameOver();return;}
+  if(baseHP<=0){gameOver=true;if(wave>highscore){highscore=wave;storage.setItem('td_highscore',wave);document.getElementById('hsWave').textContent=highscore;}showGameOver();return;}
   if(phase==='wave'){
     if(enemiesToSpawn>0){spawnTimer--;if(spawnTimer<=0){spawnEnemy();enemiesToSpawn--;spawnTimer=Math.max(15,45-wave);}}
     else if(enemies.length===0){phase='prep';updateUI();}
@@ -1399,7 +1465,7 @@ function update(){
           }
         }
       } else if(isCastleTarget){
-        en.atBase=true;en.hitTimer--;if(en.hitTimer<=0){baseHP-=en.dmg;en.hitTimer=en.hitInterval;spawnFx(ex,ey,'#e74c3c',4);updateUI();if(baseHP<=0){gameOver=true;if(wave>highscore){highscore=wave;localStorage.setItem('td_highscore',wave);document.getElementById('hsWave').textContent=highscore;}showGameOver();return;}}
+        en.atBase=true;en.hitTimer--;if(en.hitTimer<=0){baseHP-=en.dmg;en.hitTimer=en.hitInterval;spawnFx(ex,ey,'#e74c3c',4);updateUI();if(baseHP<=0){gameOver=true;if(wave>highscore){highscore=wave;storage.setItem('td_highscore',wave);document.getElementById('hsWave').textContent=highscore;}showGameOver();return;}}
       } else {
         // Reached waypoint, advance to next
         en.pathIdx++;
