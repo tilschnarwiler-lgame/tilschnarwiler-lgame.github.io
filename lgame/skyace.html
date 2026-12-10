@@ -316,6 +316,32 @@ const gB=new T.Group();gB.name='m-bulle';gB.visible=false;vis.add(gB);
   A(new T.Mesh(new T.CylinderGeometry(.2,.2,2.8,10).rotateX(Math.PI/2),cream),s*7.4,-1.2,-7.7);
   A(new T.Mesh(new T.ConeGeometry(.2,.6,10).rotateX(-Math.PI/2),rd),s*7.4,-1.2,-9.4);
   A(navL(s),s*11.8,-.4,-8)}}
+const gG=new T.Group();gG.name='m-gold';gG.visible=false;vis.add(gG);
+{const A=(m,x,y,z)=>add(m,x,y,z,gG);
+ // Spiegelung (Himmel, Horizont, Sonne, Boden) fuer echten Gold-Glanz
+ const face=k=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,64);
+  if(k=='side'){g.addColorStop(0,'#4f86e0');g.addColorStop(.42,'#ffe2b0');g.addColorStop(.5,'#ffb066');g.addColorStop(.56,'#6b4a2a');g.addColorStop(1,'#241509')}
+  else if(k=='up'){g.addColorStop(0,'#3a6fd0');g.addColorStop(1,'#6a9cf0')}else{g.addColorStop(0,'#2e1c0e');g.addColorStop(1,'#1a0f06')}
+  x.fillStyle=g;x.fillRect(0,0,64,64);return c};
+ const sunF=(()=>{const c=face('side'),x=c.getContext('2d'),rg=x.createRadialGradient(40,24,1,40,24,18);rg.addColorStop(0,'rgba(255,250,225,1)');rg.addColorStop(1,'rgba(255,230,170,0)');x.fillStyle=rg;x.fillRect(0,0,64,64);return c})();
+ const env=new T.CubeTexture([face('side'),face('side'),face('up'),face('down'),sunF,face('side')]);env.needsUpdate=true;
+ const gm=(col,rough,met,side)=>new T.MeshStandardMaterial({color:col,metalness:met,roughness:rough,envMap:env,envMapIntensity:1.4,emissive:0x1c1200,side:side||T.FrontSide}),
+  g1=gm(0xf0b43c,.2,1),g1w=gm(0xf0b43c,.2,1,T.DoubleSide),g2=gm(0xffe6a0,.16,1),g2w=gm(0xffe6a0,.16,1,T.DoubleSide),gb=gm(0x6a4410,.35,.9),gbw=gm(0x6a4410,.35,.9,T.DoubleSide),glow=new T.MeshBasicMaterial({color:0xfff4c0});
+ // Rumpf: flach, lang, fliessend (Nurfluegel-Charakter)
+ A(new T.Mesh(new T.LatheGeometry(V2([[0,0],[.9,.1],[1.7,2],[2.2,5],[2.3,9],[2.1,13],[1.5,16],[.7,18.5],[.05,20.5]]),48).rotateX(-Math.PI/2).scale(1,.5,1),g1));
+ A(new T.Mesh(new T.CylinderGeometry(.02,.02,2.4,6).rotateX(Math.PI/2),g2),0,0,-21.6);
+ A(new T.Mesh(new T.SphereGeometry(1,24,16).scale(.65,.5,2.6),glassM()),0,.82,-11.4);
+ A(new T.Mesh(new T.BoxGeometry(.3,.06,6.5),g2),0,1.1,-5.2);
+ for(const s of[-1,1]){
+  A(ext([[.9,-11.5],[10.8,1.2],[7.4,2.3],[5.8,3.4],[3.7,1.9],[2.4,3],[.9,1.5]],.16,g1w),0,-.15,0).scale.x=s;
+  A(ext([[1,-11.2],[10.5,1.1],[10.3,1.55],[1,-10.6]],.02,g2w),0,-.04,0).scale.x=s;
+  A(ext([[3,-7],[8.6,.2],[8.5,.8],[2.9,-6.4]],.02,gbw),0,-.04,0).scale.x=s;
+  A(finM([[0,0],[3.6,0],[2,3.4],[.8,3.4]],.06,g1),s*.9,.7,-1.2).rotation.z=-s*.28;A(new T.Mesh(new T.SphereGeometry(1,16,10).scale(.55,.26,2.1),g1),s*.95,.68,-3);
+  A(finM([[2.1,2.7],[2,3.4],[.8,3.4],[.7,2.7]],.08,g2),s*.9,.7,-1.2).rotation.z=-s*.28;
+  A(new T.Mesh(new T.BoxGeometry(1.5,.28,2.2),gb),s*1.9,0,.7);
+  A(new T.Mesh(new T.SphereGeometry(.15,10,8),glow),s*10.8,-.12,.8)}
+ A(new T.Mesh(new T.CylinderGeometry(.8,.95,1.4,28,1,true).rotateX(Math.PI/2),gbw),0,0,.45);
+ A(new T.Mesh(new T.CylinderGeometry(1,1,.26,28,1,true).rotateX(Math.PI/2),g2w),0,0,.15)}
 const fl2=fl.clone();fl2.visible=false;vis.add(fl2);
 // Duell
 const en=jet.clone(),eq=new T.Quaternion(),qb=new T.Quaternion(),dq=new T.Quaternion(),q180=new T.Quaternion(0,1,0,0),dm=new T.Object3D(),TG=new T.Vector3(),EF=new T.Vector3(),ER=new T.Vector3(),AIM=new T.Vector3(),eOff=new T.Vector3(),ZA=new T.Vector3(0,0,1),V0=new T.Vector3(),ebl=[];
@@ -728,7 +754,7 @@ function mTick(dt,hu){const M=MI;if(!M||mode!='play'||M.done)return;M.t+=dt;cons
  if(hu){$('hpE').style.width=Math.max(0,pct)+'%';$('vR').textContent=vr}}
 
 // Hangar & Upgrades
-const JETS={falke:{n:'FALKE',c:[0xe9e1cc,0x2aa8a0],b:{t:1,w:1,p:1,f:1},pr:0},pfeil:{n:'PFEIL',c:[0xcfd9ea,0xff8a1f],b:{t:1.45,w:1.45,p:1,f:1},pr:3000},bulle:{n:'BULLE',c:[0x8a9672,0xd6a82a],b:{t:1,w:1,p:1.7,f:1.7},pr:5000}};
+const JETS={falke:{n:'FALKE',c:[0xe9e1cc,0x2aa8a0],b:{t:1,w:1,p:1,f:1},pr:0},pfeil:{n:'PFEIL',c:[0xcfd9ea,0xff8a1f],b:{t:1.45,w:1.45,p:1,f:1},pr:3000},bulle:{n:'BULLE',c:[0x8a9672,0xd6a82a],b:{t:1,w:1,p:1.7,f:1.7},pr:5000},gold:{n:'AURUM',c:[0xe8b923,0xfff0b8],b:{t:1.9,w:1.25,p:1.9,f:1.25},pr:50000}};
 const ST=[['t','TEMPO'],['w','WENDIGKEIT'],['p','PANZERUNG'],['f','FEUERKRAFT']],UC=[150,300,600,1000,1600],RW={ring:20,hoehe:30,shoot:20,duell:200};
 let sv={owned:['falke'],sel:'falke',lv:{}},K2={},saved=false;
 try{const o=JSON.parse(localStorage.getItem('sa_up')||'{}');if(o.owned)sv=Object.assign(sv,o)}catch(e){}
@@ -740,9 +766,9 @@ function toast(h){const to=$('toast');to.innerHTML=h;to.classList.remove('on');v
 function pay(n){if(sv.td[train])return;runC+=n;$('cH').textContent=runC;toast('+'+n+' <i class="coin"></i>')}
 function applyStats(){const j=sv.sel,b=JETS[j].b,L=s=>lvOf(j,s);const sp=1+(b.t-1)*.5,wg=1+(b.w-1)*.8,fr=1+(b.f-1)*.4;K2={span:400*sp+30*L('t'),boostV:800*sp+40*L('t'),bT:5+.5*L('t'),bCd:Math.max(2.5,6-.5*L('t')),ag:wg*(1+.08*L('w')),hp:(100+20*L('p'))*b.p,dt:1-.05*L('p'),dmg:b.f*(1+.2*L('f')),rate:.085/(fr*(1+.08*L('f'))),tR:32+2*L('f'),eR:21+1.5*L('f')}}
 function applyColors(j){vis.children.forEach(c=>{if(c.name&&c.name.startsWith('m-'))c.visible=c.name=='m-'+j});fl2.visible=j=='bulle';fl.position.set(j=='bulle'?2.4:0,j=='bulle'?.95:0,.7);fl2.position.set(-2.4,.95,.7);const c=JETS[j].c;cream.color.setHex(c[0]);dbl.color.setHex(c[0]);teal.color.setHex(c[1])}
-function viewJet(){const j=hsel,J=JETS[j],own=sv.owned.includes(j);applyColors(j);$('jn').textContent=J.n;$('jc').textContent='FLUGZEUG 0'+(Object.keys(JETS).indexOf(j)+1)+' / 03';
+function viewJet(){const j=hsel,J=JETS[j],own=sv.owned.includes(j);applyColors(j);$('jn').textContent=J.n;$('jc').textContent='FLUGZEUG 0'+(Object.keys(JETS).indexOf(j)+1)+' / 0'+Object.keys(JETS).length;
  for(const[s]of ST){const r=ratg(j,s),L=lvOf(j,s),b=$('ub-'+s);$('mb-'+s).style.width=Math.min(100,r/3.4)+'%';$('mn-'+s).textContent=r;b.style.visibility=own?'visible':'hidden';b.innerHTML=L>=5?'MAX':UC[L]+' <i class="coin"></i>';b.disabled=L>=5||coins<UC[L]}
- const by=$('buy');by.style.display=own?'none':'block';by.innerHTML='KAUFEN '+J.pr+' <i class="coin"></i>';by.disabled=coins<J.pr;$('play').disabled=!own;$('cM').textContent=coins}
+ const by=$('buy');by.style.display=own?'none':'block';by.innerHTML='KAUFEN '+J.pr.toLocaleString('de-CH')+' <i class="coin"></i>';by.disabled=coins<J.pr;$('play').disabled=!own;$('cM').textContent=coins}
 function stepJet(d){const k=Object.keys(JETS);hsel=k[(k.indexOf(hsel)+d+k.length)%k.length];if(sv.owned.includes(hsel)){sv.sel=hsel;saveU();applyStats()}viewJet()}
 document.querySelectorAll('.up').forEach(b=>b.onclick=()=>{const s=b.dataset.s,L=lvOf(hsel,s);if(!sv.owned.includes(hsel)||L>=5||coins<UC[L])return;coins-=UC[L];(sv.lv[hsel]=sv.lv[hsel]||{})[s]=L+1;saveU();saveC();applyStats();viewJet()});
 $('buy').onclick=()=>{const J=JETS[hsel];if(sv.owned.includes(hsel)||coins<J.pr)return;coins-=J.pr;sv.owned.push(hsel);sv.sel=hsel;saveU();saveC();applyStats();viewJet()};
