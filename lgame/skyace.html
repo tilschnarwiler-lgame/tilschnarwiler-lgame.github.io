@@ -13,13 +13,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #menu{display:flex;flex-direction:column;justify-content:space-between}
 .logo{font:italic 800 34px 'Exo 2',sans-serif;letter-spacing:1px}.logo b{color:var(--g)}
 .info{margin-bottom:6px}
-.cnt{letter-spacing:4px;font-size:13px;opacity:.75}#jt{font:700 15px 'Exo 2',sans-serif;letter-spacing:3px;color:var(--g);margin-top:2px}#jd{font:500 15px Rajdhani,sans-serif;opacity:.85;margin:2px 0 8px;max-width:340px}
-h1{font:italic 800 clamp(52px,11vw,104px) 'Exo 2',sans-serif;margin:0;line-height:1;text-shadow:0 4px 30px #0006}
+.cnt{letter-spacing:4px;font-size:13px;opacity:.75}#jt{font:700 15px 'Exo 2',sans-serif;letter-spacing:3px;color:var(--g);margin-top:2px}#jd{font:500 15px Rajdhani,sans-serif;opacity:.85;margin:2px 0 8px;max-width:300px}
+h1{font:italic 800 clamp(38px,7vw,84px) 'Exo 2',sans-serif;margin:0;line-height:1;text-shadow:0 4px 30px #0006}
 .cls{letter-spacing:5px;color:#9ff0e6;font-weight:700;margin:2px 0 14px}
 .st{margin-top:14px;display:grid;grid-template-columns:135px 190px 44px 86px;gap:7px 10px;align-items:center;font-size:14px;letter-spacing:2px}
 .bar{height:5px;background:#fff3;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:#fff}
 .nv{font-size:20px;font-weight:700}.up{padding:6px 10px;border:0;border-radius:5px;background:var(--g);color:#1a1405;font:800 13px 'Exo 2',sans-serif;min-width:84px}.up:disabled{background:#ffffff22;color:#fff8}#buy{display:none;position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);margin:0;white-space:nowrap;box-shadow:0 8px 30px #0005;padding:20px 34px;border:0;border-radius:6px;background:var(--g);color:#1a1405;font:800 18px 'Exo 2',sans-serif;letter-spacing:2px}#buy:disabled{background:#ffffff22;color:#fff8}#play:disabled{opacity:.35}
-.arr{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:54px;border-radius:50%;background:#0006;border:2px solid #fff6;display:flex;align-items:center;justify-content:center;padding:0}.arr svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#aL{left:calc(22px + env(safe-area-inset-left,0px))}#aR{right:calc(22px + env(safe-area-inset-right,0px))}
+.arr{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:54px;border-radius:50%;background:#0006;border:2px solid #fff6;display:flex;align-items:center;justify-content:center;padding:0}.arr svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#aL{left:44%}#aR{right:calc(22px + env(safe-area-inset-right,0px))}
 .feat{color:var(--g);font-weight:700;margin:12px 0}
 #play{font:800 28px 'Exo 2',sans-serif;letter-spacing:5px;background:var(--g);color:#1a1405;border:0;padding:20px 54px;position:absolute;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));cursor:pointer;box-shadow:0 8px 30px #0005}
 #play:active{transform:scale(.97)}
@@ -227,7 +227,7 @@ function setMode(m){applyStats();saved=false;mode=m;LAND=0;PAUSED=false;if(m=='m
  if(touch)$('sL').style.display=$('sR').style.display=$('lev').style.display=$('bst').style.display=m=='play'?'block':'none';
  if(m=='play'){jet.position.set(0,260,0);jet.quaternion.identity();camQ.identity();spd=260;ip=ir=iy=thr=0;lev=.47;boostT=boostCd=0;cam.clearViewOffset();camPos.set(0,270,34)}else{jet.position.set(0,330,0);jet.rotation.set(0,0,0)}resize();missionReset();try{setTheme(m=='play'&&isM()?MS.find(x=>x.id==train).th:(m=='menu'?menuTheme():'sea'))}catch(e){showErr(e)}if(m=='play'&&isM()){try{startMission()}catch(e){showErr(e)}}}
 $('play').onclick=()=>{try{renderSel()}catch(e){showErr(e)}$('sel').style.display='flex'};$('again').onclick=()=>setMode('play');$('toMenu').onclick=()=>setMode('menu');$('back').onclick=()=>setMode('menu');
-function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h);cam.aspect=w/h;if(mode=='menu'&&w>h)cam.setViewOffset(w,h,-w*.17,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h);cam.aspect=w/h;if(mode=='menu'&&w>h)cam.setViewOffset(w,h,-w*.37,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
 addEventListener('resize',resize);
 // Ringe & Pfeil
 let runC=0,coins=0;try{coins=+localStorage.getItem('sa_c')||0}catch(e){}
@@ -804,7 +804,7 @@ function tick0(now){const rdt=Math.min((now-last)/1000,.05),dt=PAUSED&&mode=='pl
   if(mHa===null)mHa=ha;{let dh=ha-mHa;while(dh>Math.PI)dh-=2*Math.PI;while(dh<-Math.PI)dh+=2*Math.PI;mHa+=dh*Math.min(1,dt*2)}
   jet.rotation.set(Math.sin(t*.5)*.02,mHa,Math.sin(t*.6)*.1);
   {const gp=d=>{const q2=mpAt(Math.max(0,Math.min((MP.length-1)*80-1,mps+mpd*d)));return groundAt(q2.x,q2.z)},gq=mtn?Math.max(gp(0),gp(300),gp(600)):0,ty=(mtn?Math.max(330,gq+170):330)+Math.sin(t*.8)*1.5;jet.position.y+=(ty-jet.position.y)*Math.min(1,dt*(mtn?1.5:2.5))}
-  const da=mHa-.7,ox=-46*Math.cos(da)+14*Math.sin(da),oz=46*Math.sin(da)+14*Math.cos(da);
+  const da=mHa-.7,ox=-54*Math.cos(da)+16*Math.sin(da),oz=54*Math.sin(da)+16*Math.cos(da);
   cam.up.set(0,1,0);cam.position.set(jet.position.x+ox,jet.position.y+9+Math.sin(t*.3)*2,jet.position.z+oz+Math.sin(t*.3)*5);
   cam.lookAt(jet.position.x,jet.position.y+1,jet.position.z);cam.fov=36;fl.scale.z=.6;
  }else if(mode=='play'){AR.length=0;HB.length=0;
