@@ -469,8 +469,8 @@ for(let i=0;i<10;i++){const d=document.createElement('div');d.className='hb';d.i
 function drawOverlay(){bombSight();if(mode!='play'||PAUSED){AR.length=0;HB.length=0}const W=innerWidth,H=innerHeight,mg=46;cam.updateMatrixWorld();let n=0;
  if(mode=='play'&&!PAUSED&&(train=='shoot'||train=='duell'||isM())&&FJ()!='albatros'){TQ.copy(jet.position).addScaledVector(fwd,900).project(cam);if(TQ.z<1){RET.style.display='block';RET.style.left=((TQ.x+1)/2*W)+'px';RET.style.top=((1-TQ.y)/2*H)+'px'}else RET.style.display='none'}else RET.style.display='none';
  for(const a of AR){if(n>=EA.length)break;TQ.copy(a.p).project(cam);const pc=cam.worldToLocal(TO.copy(a.p));let x=TQ.x,y=TQ.y;const front=pc.z<0&&TQ.z<1;
-  if(front&&!a.always&&Math.abs(x)<.9&&Math.abs(y)<.86)continue;
-  if(!front){x=pc.x;y=pc.y;if(Math.abs(x)+Math.abs(y)<1e-3){x=0;y=-1}}
+  if(a.always){const an=Math.atan2(pc.x,-pc.z);x=Math.sin(an);y=Math.cos(an)}else if(front&&Math.abs(x)<.9&&Math.abs(y)<.86)continue;
+  if(!front&&!a.always){x=pc.x;y=pc.y;if(Math.abs(x)+Math.abs(y)<1e-3){x=0;y=-1}}
   const l=Math.hypot(x,y)||1;x/=l;y/=l;const hw=W/2-mg,hh=H/2-mg-18,t=Math.min(hw/(Math.abs(x)||1e-4),hh/(Math.abs(y)||1e-4));
   const e=EA[n++];e.style.display='block';e.style.color=a.c;e.style.left=(W/2+x*t)+'px';e.style.top=(H/2-y*t)+'px';e.style.transform='translate(-50%,-50%) rotate('+Math.atan2(x,y)+'rad)'}
  for(;n<EA.length;n++)EA[n].style.display='none';
